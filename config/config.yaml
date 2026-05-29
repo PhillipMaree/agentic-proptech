@@ -1,0 +1,58 @@
+# Kubernetes / bare-local config variant. URLs use in-cluster service DNS.
+# Per-service values are overridden by env at deploy time:
+#   GATEWAY__API_KEY        (from platform-litellm-secrets/masterkey)
+#   KEYCLOAK__CLIENT_ID     (this service's confidential client)
+#   KEYCLOAK__CLIENT_SECRET (from proptech-<svc>-oidc Secret)
+#   KEYCLOAK__ISSUER        (public issuer URL the browser logs in against)
+#   OTEL__SERVICE_NAME      (this service's trace service.name)
+
+agents:
+  - name: orchestrator
+    host: 0.0.0.0
+    port: 10000
+    version: "0.1.0"
+    url: http://proptech-orchestrator:10000
+    audience: agent-orchestrator
+  - name: discovery
+    host: 0.0.0.0
+    port: 10001
+    version: "0.1.0"
+    url: http://proptech-discovery:10001
+    audience: agent-discovery
+    llm:
+      model: claude-haiku-4-5
+      temperature: 0.0
+
+mcp:
+  - name: proptech-mcp
+    audience: mcp-proptech
+    connection:
+      transport: streamable_http
+      url: http://proptech-mcp:9001/mcp
+
+gateway:
+  url: http://platform-litellm:4000
+  api_key: set-via-GATEWAY__API_KEY
+
+redis:
+  host: platform-redis
+  port: 6379
+  db: 2
+
+falkordb:
+  host: platform-falkordb
+  port: 6379
+
+otel:
+  endpoint: http://platform-otel-collector-opentelemetry-collector:4317
+  service_name: proptech
+
+keycloak:
+  issuer: http://platform-keycloak:8080/realms/agentic-dev
+  jwks_url: http://platform-keycloak:8080/realms/agentic-dev/protocol/openid-connect/certs
+  token_url: http://platform-keycloak:8080/realms/agentic-dev/protocol/openid-connect/token
+  client_id: set-via-KEYCLOAK__CLIENT_ID
+  client_secret: set-via-KEYCLOAK__CLIENT_SECRET
+
+opa:
+  url: http://proptech-opa:8181

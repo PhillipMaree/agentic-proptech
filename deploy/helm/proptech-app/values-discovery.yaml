@@ -1,0 +1,23 @@
+image:
+  repository: proptech-discovery
+  tag: dev
+containerPort: 10001
+service:
+  type: ClusterIP
+  port: 10001
+  portName: http
+mountConfig: true
+probe:
+  path: /healthz
+gatewaySecret:
+  enabled: true
+  name: platform-litellm-secrets
+  key: masterkey
+oidcSecret:
+  enabled: true
+  name: proptech-discovery-oidc
+env:
+  - name: KEYCLOAK__CLIENT_ID
+    value: agent-discovery
+  - name: OTEL__SERVICE_NAME
+    value: proptech-discovery

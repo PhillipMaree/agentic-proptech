@@ -1,0 +1,20 @@
+image:
+  repository: proptech-mcp
+  tag: dev
+containerPort: 9001
+service:
+  type: ClusterIP
+  port: 9001
+  portName: http
+mountConfig: true
+# FastMCP streamable-http has no plain health path; probe the TCP socket.
+probe:
+  path: ""
+oidcSecret:
+  enabled: true
+  name: proptech-mcp-oidc
+env:
+  - name: KEYCLOAK__CLIENT_ID
+    value: mcp-proptech
+  - name: OTEL__SERVICE_NAME
+    value: proptech-mcp

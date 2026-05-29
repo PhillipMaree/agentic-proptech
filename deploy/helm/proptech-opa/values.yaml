@@ -1,0 +1,18 @@
+image:
+  repository: openpolicyagent/opa
+  tag: latest-rootless
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8181
+
+# ConfigMap holding the .rego policies (created by deploy.sh from deploy/opa/).
+policiesConfigMap: proptech-opa-policies
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

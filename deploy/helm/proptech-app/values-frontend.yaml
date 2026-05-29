@@ -1,0 +1,33 @@
+image:
+  repository: proptech-frontend
+  tag: dev
+containerPort: 3000
+service:
+  # LoadBalancer is filled by cloud-provider-kind; an Ingress also routes to it.
+  type: LoadBalancer
+  port: 3000
+  portName: http
+mountConfig: false
+probe:
+  path: /
+ingress:
+  enabled: true
+  host: proptech.localtest.me
+env:
+  - name: ORCHESTRATOR_URL
+    value: http://proptech-orchestrator:10000
+  - name: AUTH_TRUST_HOST
+    value: "true"
+  # Set these to the cloud-provider-kind external URLs at deploy time
+  # (browser-reachable). KEYCLOAK issuer must match the token `iss`.
+  - name: AUTH_URL
+    value: http://proptech.localtest.me
+  - name: AUTH_KEYCLOAK_ID
+    value: proptech-frontend
+  - name: AUTH_KEYCLOAK_ISSUER
+    value: http://platform-keycloak:8080/realms/agentic-dev
+  # Dev-only secrets as plain env. Harden via a k8s Secret + valueFrom for shared use.
+  - name: AUTH_SECRET
+    value: dev-auth-secret-change-me-not-a-secret
+  - name: AUTH_KEYCLOAK_SECRET
+    value: proptech-frontend-secret

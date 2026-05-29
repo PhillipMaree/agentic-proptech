@@ -1,0 +1,50 @@
+# Defaults — overridden per service by values-<svc>.yaml.
+image:
+  repository: proptech-app
+  tag: dev
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+  portName: http
+
+containerPort: 8080
+
+# command/args override the image's default CMD when set.
+command: []
+args: []
+
+# Mount the shared proptech-config ConfigMap at /app/config/config.yaml (python services).
+mountConfig: true
+
+# Inject GATEWAY__API_KEY from the platform's existing litellm secret (agents that call the LLM).
+gatewaySecret:
+  enabled: false
+  name: platform-litellm-secrets
+  key: masterkey
+
+# Inject KEYCLOAK__CLIENT_SECRET from a per-service oidc secret.
+oidcSecret:
+  enabled: false
+  name: ""
+
+# Plain env values.
+env: []
+
+# Probe: if path set → httpGet, else tcpSocket on the container port.
+probe:
+  path: ""
+
+# Ingress (frontend only).
+ingress:
+  enabled: false
+  host: proptech.localtest.me
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi

@@ -1,0 +1,19 @@
+image:
+  repository: proptech-orchestrator
+  tag: dev
+containerPort: 10000
+service:
+  type: ClusterIP
+  port: 10000
+  portName: http
+mountConfig: true
+probe:
+  path: /healthz
+oidcSecret:
+  enabled: true
+  name: proptech-orchestrator-oidc
+env:
+  - name: KEYCLOAK__CLIENT_ID
+    value: agent-orchestrator
+  - name: OTEL__SERVICE_NAME
+    value: proptech-orchestrator
