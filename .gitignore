@@ -8,6 +8,10 @@ __pycache__/
 
 # Env / secrets
 .env
+# Never commit *unsealed* secrets. SealedSecrets (*.sealedsecret.yaml) and the
+# CI-only keypair under deploy/sealed-secrets/ci/ are committed on purpose.
+deploy/sealed-secrets/*.secret.yaml
+*.unsealed.yaml
 
 # Node / Next.js
 frontend/node_modules/

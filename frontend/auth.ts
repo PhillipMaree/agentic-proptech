@@ -25,7 +25,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, token }) {
       // Surface the raw access token + tenant claim to the app (server-side use).
-      (session as Record<string, unknown>).accessToken = token.accessToken;
+      session.accessToken = token.accessToken;
       return session;
     },
   },

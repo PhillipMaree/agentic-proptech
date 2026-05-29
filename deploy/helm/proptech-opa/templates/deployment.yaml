@@ -22,7 +22,9 @@ spec:
         - name: opa
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=info", "/policies"]
+          # --ignore=.* skips the ConfigMap volume's hidden `..data`/`..<ts>`
+          # symlinks, which OPA would otherwise load as duplicate rules.
+          args: ["run", "--server", "--ignore=.*", "--addr=0.0.0.0:8181", "--log-level=info", "/policies"]
           ports:
             - name: http
               containerPort: 8181

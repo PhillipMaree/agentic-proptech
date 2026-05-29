@@ -42,13 +42,25 @@ configmaps() {
 }
 
 oidc_secrets() {
-  # Dev secrets — must match realm-agentic-dev.json imported by platform-keycloak.
-  kubectl -n "$NS" create secret generic proptech-orchestrator-oidc \
-    --from-literal=client-secret=agent-orchestrator-secret --dry-run=client -o yaml | kubectl apply -f -
-  kubectl -n "$NS" create secret generic proptech-discovery-oidc \
-    --from-literal=client-secret=agent-discovery-secret --dry-run=client -o yaml | kubectl apply -f -
-  kubectl -n "$NS" create secret generic proptech-mcp-oidc \
-    --from-literal=client-secret=mcp-proptech-secret --dry-run=client -o yaml | kubectl apply -f -
+  # Keycloak client secrets come strictly from Sealed Secrets — never inline
+  # plaintext. The committed deploy/sealed-secrets/*.sealedsecret.yaml manifests
+  # are decrypted by the sealed-secrets controller into the proptech-*-oidc
+  # Secrets the charts reference. Values still match realm-agentic-dev.json.
+  #
+  # The controller is normally owned by the platform cluster. For a self-contained
+  # local kind cluster we seed it here with the committed CI keypair (idempotent).
+  if ! kubectl -n kube-system get deploy/sealed-secrets-controller >/dev/null 2>&1; then
+    deploy/sealed-secrets/install-controller.sh
+  fi
+  kubectl -n "$NS" apply -f deploy/sealed-secrets/
+  # Wait for the controller to materialise the Secrets before installing charts.
+  for s in proptech-frontend-oidc proptech-orchestrator-oidc proptech-discovery-oidc proptech-mcp-oidc; do
+    for _ in $(seq 1 30); do
+      kubectl -n "$NS" get "secret/$s" >/dev/null 2>&1 && break
+      sleep 2
+    done
+    kubectl -n "$NS" get "secret/$s" >/dev/null 2>&1 || { echo "sealed secret $s not unsealed" >&2; exit 1; }
+  done
 }
 
 install() {

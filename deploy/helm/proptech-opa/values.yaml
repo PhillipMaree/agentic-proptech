@@ -1,6 +1,8 @@
 image:
   repository: openpolicyagent/opa
-  tag: latest-rootless
+  # The :*-rootless images are frozen at a pre-1.0 OPA that can't parse the
+  # `import rego.v1` policies; the default images run rootless since v0.50.
+  tag: 1.17.0
   pullPolicy: IfNotPresent
 
 service:

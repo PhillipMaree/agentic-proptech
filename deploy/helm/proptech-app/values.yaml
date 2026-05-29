@@ -24,10 +24,17 @@ gatewaySecret:
   name: platform-litellm-secrets
   key: masterkey
 
-# Inject KEYCLOAK__CLIENT_SECRET from a per-service oidc secret.
+# Inject the service's Keycloak client secret from a per-service oidc secret.
+# The Secret is materialised by the Sealed Secrets controller from the committed
+# deploy/sealed-secrets/*.sealedsecret.yaml manifests — Keycloak client secrets
+# are never stored in plaintext values. envName is the container env var the
+# secret is exposed as (python services read KEYCLOAK__CLIENT_SECRET; the
+# Next.js frontend reads AUTH_KEYCLOAK_SECRET).
 oidcSecret:
   enabled: false
   name: ""
+  key: client-secret
+  envName: KEYCLOAK__CLIENT_SECRET
 
 # Plain env values.
 env: []

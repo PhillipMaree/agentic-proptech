@@ -40,11 +40,11 @@ spec:
                   key: {{ .Values.gatewaySecret.key }}
             {{- end }}
             {{- if .Values.oidcSecret.enabled }}
-            - name: KEYCLOAK__CLIENT_SECRET
+            - name: {{ .Values.oidcSecret.envName }}
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.oidcSecret.name }}
-                  key: client-secret
+                  key: {{ .Values.oidcSecret.key }}
             {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}

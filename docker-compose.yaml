@@ -10,7 +10,9 @@
 
 services:
   opa:
-    image: openpolicyagent/opa:latest-rootless
+    # Pinned: the :*-rootless tag is frozen at a pre-1.0 OPA that can't parse the
+    # `import rego.v1` policies. Default images have run rootless since v0.50.
+    image: openpolicyagent/opa:1.17.0
     command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=info", "/policies"]
     volumes:
       - ./deploy/opa:/policies:ro
