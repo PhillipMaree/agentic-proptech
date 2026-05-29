@@ -1,0 +1,177 @@
+name: ci
+# Modelled on agentic-platform's deploy workflow: one workflow, several jobs,
+# triggered on push to ANY branch so check runs attach to the commit SHA and
+# gate branch protection. A path-filter `changes` job decides which of the two
+# heavy jobs actually run; the `gate` job is the single required check.
+#
+# Two things get exercised:
+#   compose — build the Docker Compose images and run the Python/lint suite
+#   helm    — on an ephemeral kind cluster: unseal the committed Keycloak
+#             SealedSecrets, then lint/render the charts and smoke-test OPA.
+#
+# Keycloak is the IdP; its client secrets are NEVER plaintext. They live as
+# Sealed Secrets (deploy/sealed-secrets/) and the helm job proves they decrypt.
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+  actions: write   # cancel-on-failure
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      compose: ${{ steps.filter.outputs.compose }}
+      helm:    ${{ steps.filter.outputs.helm }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            compose:
+              - 'src/**'
+              - 'frontend/**'
+              - 'compose/**'
+              - 'config/**'
+              - 'docker-compose.yaml'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.github/workflows/ci.yaml'
+              - '.github/scripts/**'
+            helm:
+              - 'deploy/**'
+              - 'config/**'
+              - '.github/workflows/ci.yaml'
+              - '.github/scripts/**'
+
+  # ----- Build the compose images + run the Python/lint suite --------------
+  compose:
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate compose file
+        run: docker compose config >/dev/null
+
+      - name: Build all compose images
+        # Builds the three Python services + the Next.js frontend (next build,
+        # which type-checks and lints the frontend). The external platform
+        # network is only needed for `up`, not `build`/`config`.
+        run: docker compose build
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install deps
+        run: uv sync --dev
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy src
+
+      - name: Bandit
+        run: uv run bandit -q -r src
+
+      - name: Pytest
+        # Tolerate "no tests collected" (exit 5) until a suite exists.
+        run: |
+          set +e
+          uv run pytest -q
+          rc=$?
+          set -e
+          [ $rc -eq 0 ] || [ $rc -eq 5 ]
+
+  # ----- Helm on kind: unseal SealedSecrets, lint/render, smoke OPA --------
+  helm:
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      NAMESPACE: agentic-platform
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.21.0
+
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: proptech-ci
+
+      - name: Create namespace
+        run: kubectl create namespace "$NAMESPACE"
+
+      - name: Install Sealed Secrets controller (CI keypair)
+        run: deploy/sealed-secrets/install-controller.sh
+
+      - name: Apply committed Keycloak SealedSecrets
+        run: kubectl -n "$NAMESPACE" apply -f deploy/sealed-secrets/
+
+      - name: Assert SealedSecrets unsealed into Secrets
+        run: bash .github/scripts/smoke-sealed-secrets.sh
+
+      - name: Helm lint + render all variants
+        run: bash .github/scripts/helm-check.sh
+
+      - name: Install + smoke proptech-opa
+        run: |
+          kubectl -n "$NAMESPACE" create configmap proptech-opa-policies \
+            --from-file=deploy/opa --dry-run=client -o yaml | kubectl apply -f -
+          helm -n "$NAMESPACE" upgrade --install proptech-opa deploy/helm/proptech-opa --wait --timeout 5m
+          bash .github/scripts/smoke-opa.sh
+
+      - name: Dump diagnostics on failure
+        if: failure()
+        run: |
+          kubectl -n "$NAMESPACE" get all || true
+          kubectl -n "$NAMESPACE" describe pods | tail -200 || true
+          kubectl -n kube-system get pods -l app.kubernetes.io/name=sealed-secrets || true
+          kubectl -n kube-system logs deploy/sealed-secrets-controller --tail=100 || true
+
+      - name: Abort the run on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "${{ github.run_id }}"
+
+  # ----- Single required check for branch protection ----------------------
+  gate:
+    needs: [changes, compose, helm]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          results='${{ join(needs.*.result, ',') }}'
+          echo "upstream results: $results"
+          case ",$results," in
+            *,failure,*|*,cancelled,*)
+              echo "::error::a required job failed or was cancelled"; exit 1 ;;
+            *)
+              echo "all jobs succeeded or were skipped" ;;
+          esac

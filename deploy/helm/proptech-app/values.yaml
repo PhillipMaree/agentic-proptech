@@ -1,0 +1,57 @@
+# Defaults — overridden per service by values-<svc>.yaml.
+image:
+  repository: proptech-app
+  tag: dev
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+  portName: http
+
+containerPort: 8080
+
+# command/args override the image's default CMD when set.
+command: []
+args: []
+
+# Mount the shared proptech-config ConfigMap at /app/config/config.yaml (python services).
+mountConfig: true
+
+# Inject GATEWAY__API_KEY from the platform's existing litellm secret (agents that call the LLM).
+gatewaySecret:
+  enabled: false
+  name: platform-litellm-secrets
+  key: masterkey
+
+# Inject the service's Keycloak client secret from a per-service oidc secret.
+# The Secret is materialised by the Sealed Secrets controller from the committed
+# deploy/sealed-secrets/*.sealedsecret.yaml manifests — Keycloak client secrets
+# are never stored in plaintext values. envName is the container env var the
+# secret is exposed as (python services read KEYCLOAK__CLIENT_SECRET; the
+# Next.js frontend reads AUTH_KEYCLOAK_SECRET).
+oidcSecret:
+  enabled: false
+  name: ""
+  key: client-secret
+  envName: KEYCLOAK__CLIENT_SECRET
+
+# Plain env values.
+env: []
+
+# Probe: if path set → httpGet, else tcpSocket on the container port.
+probe:
+  path: ""
+
+# Ingress (frontend only).
+ingress:
+  enabled: false
+  host: proptech.localtest.me
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: proptech-opa
+description: Open Policy Agent for proptech A2A/MCP authorization decisions.
+type: application
+version: 0.1.0
+appVersion: "latest"

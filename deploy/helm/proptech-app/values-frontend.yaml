@@ -1,0 +1,39 @@
+image:
+  repository: proptech-frontend
+  tag: dev
+containerPort: 3000
+service:
+  # LoadBalancer is filled by cloud-provider-kind; an Ingress also routes to it.
+  type: LoadBalancer
+  port: 3000
+  portName: http
+mountConfig: false
+probe:
+  path: /
+ingress:
+  enabled: true
+  host: proptech.localtest.me
+# Keycloak client secret (proptech-frontend) injected as AUTH_KEYCLOAK_SECRET from
+# the sealed proptech-frontend-oidc Secret — never as plaintext env.
+oidcSecret:
+  enabled: true
+  name: proptech-frontend-oidc
+  key: client-secret
+  envName: AUTH_KEYCLOAK_SECRET
+env:
+  - name: ORCHESTRATOR_URL
+    value: http://proptech-orchestrator:10000
+  - name: AUTH_TRUST_HOST
+    value: "true"
+  # Set these to the cloud-provider-kind external URLs at deploy time
+  # (browser-reachable). KEYCLOAK issuer must match the token `iss`.
+  - name: AUTH_URL
+    value: http://proptech.localtest.me
+  - name: AUTH_KEYCLOAK_ID
+    value: proptech-frontend
+  - name: AUTH_KEYCLOAK_ISSUER
+    value: http://platform-keycloak:8080/realms/agentic-dev
+  # Auth.js session-signing secret (not a Keycloak/IdP secret). Dev-only plain env;
+  # override at deploy time for shared environments.
+  - name: AUTH_SECRET
+    value: dev-auth-secret-change-me-not-a-secret

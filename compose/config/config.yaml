@@ -1,0 +1,59 @@
+# Docker-Compose config variant. URLs use compose service DNS names.
+# Reaches the platform stack over the external `platform` network.
+#
+# Keycloak hostname note: we use ONE consistent issuer hostname `keycloak:8080` so
+# the token `iss` matches for both the browser and in-network validators. Add
+# `127.0.0.1 keycloak` to your /etc/hosts and Keycloak is published on host :8080,
+# so the browser resolves `keycloak`→localhost while containers resolve it on the
+# compose network. Keycloak runs with KC_HOSTNAME=keycloak.
+
+agents:
+  - name: orchestrator
+    host: 0.0.0.0
+    port: 10000
+    version: "0.1.0"
+    url: http://agent-orchestrator:10000
+    audience: agent-orchestrator
+  - name: discovery
+    host: 0.0.0.0
+    port: 10001
+    version: "0.1.0"
+    url: http://agent-discovery:10001
+    audience: agent-discovery
+    llm:
+      model: claude-haiku-4-5
+      temperature: 0.0
+
+mcp:
+  - name: proptech-mcp
+    audience: mcp-proptech
+    connection:
+      transport: streamable_http
+      url: http://mcp-proptech:9001/mcp
+
+gateway:
+  url: http://litellm:4000
+  api_key: set-via-GATEWAY__API_KEY
+
+redis:
+  host: redis
+  port: 6379
+  db: 2
+
+falkordb:
+  host: falkordb
+  port: 6379
+
+otel:
+  endpoint: http://otel-collector:4317
+  service_name: proptech
+
+keycloak:
+  issuer: http://keycloak:8080/realms/agentic-dev
+  jwks_url: http://keycloak:8080/realms/agentic-dev/protocol/openid-connect/certs
+  token_url: http://keycloak:8080/realms/agentic-dev/protocol/openid-connect/token
+  client_id: set-via-KEYCLOAK__CLIENT_ID
+  client_secret: set-via-KEYCLOAK__CLIENT_SECRET
+
+opa:
+  url: http://opa:8181

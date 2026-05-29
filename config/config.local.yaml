@@ -1,0 +1,54 @@
+# Bare-local config: run an agent on the host (uv run) under a debugger while its
+# dependencies run in Compose. URLs point at Compose-published localhost ports.
+# Use with:  PROPTECH_CONFIG=config/config.local.yaml PROPTECH_DEV_NOAUTH=1 uv run ...
+
+agents:
+  - name: orchestrator
+    host: 0.0.0.0
+    port: 10000
+    version: "0.1.0"
+    url: http://localhost:10000
+    audience: agent-orchestrator
+  - name: discovery
+    host: 0.0.0.0
+    port: 10001
+    version: "0.1.0"
+    url: http://localhost:10001
+    audience: agent-discovery
+    llm:
+      model: claude-haiku-4-5
+      temperature: 0.0
+
+mcp:
+  - name: proptech-mcp
+    audience: mcp-proptech
+    connection:
+      transport: streamable_http
+      url: http://localhost:9001/mcp
+
+gateway:
+  url: http://localhost:4000
+  api_key: set-via-GATEWAY__API_KEY
+
+redis:
+  host: localhost
+  port: 6379
+  db: 2
+
+falkordb:
+  host: localhost
+  port: 6380
+
+otel:
+  endpoint: http://localhost:4317
+  service_name: proptech-local
+
+keycloak:
+  issuer: http://keycloak:8080/realms/agentic-dev
+  jwks_url: http://localhost:8080/realms/agentic-dev/protocol/openid-connect/certs
+  token_url: http://localhost:8080/realms/agentic-dev/protocol/openid-connect/token
+  client_id: set-via-KEYCLOAK__CLIENT_ID
+  client_secret: set-via-KEYCLOAK__CLIENT_SECRET
+
+opa:
+  url: http://localhost:8181

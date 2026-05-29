@@ -1,0 +1,83 @@
+# agentic-proptech local stack. Joins the platform's external compose network so
+# it can reach litellm / keycloak / redis / falkordb / otel-collector by name.
+#
+# Prereqs (see README):
+#   1. The agentic-platform compose stack is `up` (provides the platform services
+#      AND the `keycloak` service + realm — added to that repo).
+#   2. `127.0.0.1 keycloak` is in your /etc/hosts (so the browser and containers
+#      resolve the same issuer hostname).
+#   3. `.env` exists (copy from .env.example).
+
+services:
+  opa:
+    # Pinned: the :*-rootless tag is frozen at a pre-1.0 OPA that can't parse the
+    # `import rego.v1` policies. Default images have run rootless since v0.50.
+    image: openpolicyagent/opa:1.17.0
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=info", "/policies"]
+    volumes:
+      - ./deploy/opa:/policies:ro
+    ports:
+      - "8181:8181"
+    networks: [proptech]
+
+  mcp-proptech:
+    build: { context: ., dockerfile: ./compose/mcp-proptech/Dockerfile }
+    environment:
+      KEYCLOAK__CLIENT_ID: mcp-proptech
+      KEYCLOAK__CLIENT_SECRET: ${MCP_PROPTECH_CLIENT_SECRET:-mcp-proptech-secret}
+      OTEL__SERVICE_NAME: proptech-mcp
+    volumes:
+      - ./compose/config/config.yaml:/app/config/config.yaml:ro
+    ports:
+      - "9001:9001"
+    depends_on: [opa]
+    networks: [proptech, platform]
+
+  agent-discovery:
+    build: { context: ., dockerfile: ./compose/agent-discovery/Dockerfile }
+    environment:
+      GATEWAY__API_KEY: ${LITELLM_MASTER_KEY:-sk-dev-master-key-change-me-not-a-secret}
+      KEYCLOAK__CLIENT_ID: agent-discovery
+      KEYCLOAK__CLIENT_SECRET: ${AGENT_DISCOVERY_CLIENT_SECRET:-agent-discovery-secret}
+      OTEL__SERVICE_NAME: proptech-discovery
+    volumes:
+      - ./compose/config/config.yaml:/app/config/config.yaml:ro
+    ports:
+      - "10001:10001"
+    depends_on: [opa, mcp-proptech]
+    networks: [proptech, platform]
+
+  agent-orchestrator:
+    build: { context: ., dockerfile: ./compose/agent-orchestrator/Dockerfile }
+    environment:
+      KEYCLOAK__CLIENT_ID: agent-orchestrator
+      KEYCLOAK__CLIENT_SECRET: ${AGENT_ORCHESTRATOR_CLIENT_SECRET:-agent-orchestrator-secret}
+      OTEL__SERVICE_NAME: proptech-orchestrator
+    volumes:
+      - ./compose/config/config.yaml:/app/config/config.yaml:ro
+    ports:
+      - "10000:10000"
+    depends_on: [opa, agent-discovery]
+    networks: [proptech, platform]
+
+  frontend:
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    environment:
+      ORCHESTRATOR_URL: http://agent-orchestrator:10000
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: ${AUTH_URL:-http://localhost:8000}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-auth-secret-change-me-not-a-secret}
+      AUTH_KEYCLOAK_ID: proptech-frontend
+      AUTH_KEYCLOAK_SECRET: ${PROPTECH_FRONTEND_CLIENT_SECRET:-proptech-frontend-secret}
+      AUTH_KEYCLOAK_ISSUER: http://keycloak:8080/realms/agentic-dev
+    ports:
+      - "8000:3000"
+    depends_on: [agent-orchestrator]
+    networks: [proptech, platform]
+
+networks:
+  proptech:
+    driver: bridge
+  platform:
+    external: true
+    name: agentic-platform_network_bridge

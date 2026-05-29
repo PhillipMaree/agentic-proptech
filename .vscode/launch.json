@@ -1,0 +1,83 @@
+{
+    // Debug the proptech services on the host (against Compose-published platform
+    // ports) so breakpoints in the agent code are hit. Prereqs:
+    //   1. The agentic-platform compose stack is up (litellm:4000, redis:6379,
+    //      falkordb:6380, keycloak:8080).
+    //   2. .env exists (cp .env.example .env).
+    //   3. Seed the graph once:
+    //      PROPTECH_CONFIG=config/config.local.yaml \
+    //        uv run python -m src.servers.proptech.seed_graph
+    //
+    // Use the "Stack: orchestrator + discovery + mcp (host)" compound to launch all
+    // three under the debugger, then run "CLI: drive orchestrator" to send a request.
+    // Each service is its own debug session, so a single request stepping through
+    // orchestrator -> discovery -> mcp hits breakpoints in all three.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "MCP: proptech (host)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "src.servers.proptech.main",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "PROPTECH_CONFIG": "config/config.local.yaml",
+                "PROPTECH_DEV_NOAUTH": "1"
+            }
+        },
+        {
+            "name": "Agent: discovery (host)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "src.remote.discovery.main",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "PROPTECH_CONFIG": "config/config.local.yaml",
+                "PROPTECH_DEV_NOAUTH": "1",
+                "GATEWAY__API_KEY": "sk-dev-master-key-change-me-not-a-secret"
+            }
+        },
+        {
+            "name": "Agent: orchestrator (host)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "src.remote.orchestrator.main",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "PROPTECH_CONFIG": "config/config.local.yaml",
+                "PROPTECH_DEV_NOAUTH": "1"
+            }
+        },
+        {
+            "name": "CLI: drive orchestrator",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "src.cli.client",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Stack: orchestrator + discovery + mcp (host)",
+            "configurations": [
+                "MCP: proptech (host)",
+                "Agent: discovery (host)",
+                "Agent: orchestrator (host)"
+            ],
+            "stopAll": true
+        }
+    ]
+}
